@@ -4,28 +4,19 @@ import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import type { ClothingItem } from "@/lib/mock-items";
 import { createClient } from "@/lib/supabase/client";
+import {
+  CATEGORIES,
+  COLORS,
+  MATERIALS,
+  OCCASIONS,
+  SEASONS,
+  STYLES,
+  typesFor,
+} from "@/lib/taxonomy";
 
-const CATEGORIES = ["Tops", "Bottoms", "Outerwear", "Shoes", "Accessories", "Bags", "Other"];
-const CLOTHING_TYPES = [
-  "T-Shirt", "Shirt", "Blouse", "Sweater", "Hoodie",
-  "Jacket", "Coat", "Pants", "Jeans", "Shorts",
-  "Skirt", "Dress", "Sneakers", "Boots", "Sandals",
-  "Loafers", "Bag", "Backpack", "Belt", "Hat",
-  "Scarf", "Sunglasses", "Watch", "Other",
-];
-const COLORS = [
-  "Black", "White", "Gray", "Navy", "Brown",
-  "Beige", "Red", "Blue", "Green", "Yellow",
-  "Pink", "Purple", "Orange", "Multicolor",
-];
-const SEASONS = ["All Season", "Spring/Summer", "Fall/Winter"];
-const STYLES = ["Casual", "Formal", "Smart Casual", "Athletic", "Streetwear"];
-const OCCASIONS = ["Everyday", "Work", "Evening", "Weekend", "Special Event"];
-const MATERIALS = ["Cotton", "Polyester", "Wool", "Silk", "Linen", "Denim", "Leather", "Synthetic"];
-
-const selectFields: { name: string; label: string; options: string[] }[] = [
-  { name: "category", label: "Category", options: CATEGORIES },
-  { name: "clothingType", label: "Clothing Type", options: CLOTHING_TYPES },
+// Category and Clothing Type are rendered separately (Type depends on Category),
+// so they are not in this generic list.
+const selectFields: { name: string; label: string; options: readonly string[] }[] = [
   { name: "color", label: "Color", options: COLORS },
   { name: "season", label: "Season", options: SEASONS },
   { name: "style", label: "Style", options: STYLES },
@@ -86,6 +77,27 @@ export function AddClothingForm({
     const { name, value } = event.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   }
+
+  // Changing the category clears the clothing type, because the old type
+  // may not exist in the new category (e.g. "Jeans" doesn't belong under Tops).
+  function handleCategoryChange(event: ChangeEvent<HTMLSelectElement>) {
+    const category = event.target.value;
+    setFormData((prev) => ({ ...prev, category, clothingType: "" }));
+  }
+
+  // Clothing types for the chosen category. If an older item has a type that is no
+  // longer in the list (e.g. "Dress"), keep it as an option so editing doesn't erase it.
+  const typeOptions = typesFor(formData.category);
+  const clothingTypeOptions =
+    formData.clothingType && !typeOptions.includes(formData.clothingType)
+      ? [formData.clothingType, ...typeOptions]
+      : typeOptions;
+
+  // Same idea for categories that were saved before this list existed.
+  const categoryOptions: readonly string[] =
+    formData.category && !(CATEGORIES as readonly string[]).includes(formData.category)
+      ? [formData.category, ...CATEGORIES]
+      : CATEGORIES;
 
   function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
@@ -156,6 +168,43 @@ export function AddClothingForm({
       </label>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <label className="flex flex-col gap-1 text-sm font-medium text-zinc-700 dark:text-zinc-200">
+          Category
+          <select
+            name="category"
+            value={formData.category}
+            onChange={handleCategoryChange}
+            className="rounded-lg border border-warm-border bg-surface px-3 py-2 text-sm font-normal text-zinc-950 dark:text-zinc-50"
+          >
+            <option value="">— Select —</option>
+            {categoryOptions.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-1 text-sm font-medium text-zinc-700 dark:text-zinc-200">
+          Clothing Type
+          <select
+            name="clothingType"
+            value={formData.clothingType}
+            onChange={handleSelectChange}
+            disabled={!formData.category}
+            className="rounded-lg border border-warm-border bg-surface px-3 py-2 text-sm font-normal text-zinc-950 disabled:opacity-50 dark:text-zinc-50"
+          >
+            <option value="">
+              {formData.category ? "— Select —" : "Choose a category first"}
+            </option>
+            {clothingTypeOptions.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </select>
+        </label>
+
         {selectFields.map((field) => (
           <label
             key={field.name}
