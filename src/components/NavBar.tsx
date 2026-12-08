@@ -45,6 +45,8 @@ export function NavBar() {
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
+    // Read the theme only after mount: the server can't know it, so this avoids a hydration mismatch
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsDark(document.documentElement.classList.contains("dark"));
   }, []);
 
